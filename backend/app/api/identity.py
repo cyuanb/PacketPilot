@@ -80,3 +80,21 @@ def logout(request: Request, response: Response, db: Session = Depends(get_db)):
 @router.get("/api/v1/me")
 def me(user=Depends(current_user)):
     return {"username": user.username}
+
+
+@router.get("/api/v1/auth/session")
+def session(request: Request, response: Response, db: Session = Depends(get_db)):
+    """Return the current identity without using a failed request for the initial page load."""
+    token = request.cookies.get("packetpilot_session", "")
+    auth_session = (
+        db.get(AuthSession, hashlib.sha256(token.encode()).hexdigest())
+        if token
+        else None
+    )
+    user = (
+        db.get(User, auth_session.user_id)
+        if auth_session and auth_session.expires_at > now()
+        else None
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return {"username": user.username if user else None}

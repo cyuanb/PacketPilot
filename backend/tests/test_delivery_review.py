@@ -154,7 +154,7 @@ def test_source_correction_pins_old_evidence_and_invalidates_active_rules(client
     assert current(client, item)["checklist"]["stale"]
     assert (
         client.post(
-            f"/api/v1/cases/{item['id']}/checks/basic", json={"revision": current(client, item)["revision"]}
+            f"/api/v1/cases/{item['id']}/checks", json={"revision": current(client, item)["revision"]}
         ).status_code
         == 409
     )

@@ -185,3 +185,55 @@ def scenario_snapshot(identifier):
     if item is None:
         raise HTTPException(422, "场景配置不存在")
     return item
+
+
+def custom_scenario_snapshot(config):
+    def suggestions(values):
+        cleaned = list(dict.fromkeys(value.strip() for value in values if value.strip()))
+        if any(len(value) > 50 for value in cleaned):
+            raise HTTPException(422, "自定义场景建议项不能超过 50 个字符")
+        return cleaned
+
+    title = config["title"].strip()
+    if not title:
+        raise HTTPException(422, "自定义场景名称不能为空")
+    materials = suggestions(config.get("materials", []))
+    facts = suggestions(config.get("facts", []))
+    organization = config.get("primary_subject_kind") == "organization"
+    roles = (
+        [
+            {"role": "applicant", "label": "申请组织"},
+            {"role": "representative", "label": "经办人"},
+            {"role": "organization", "label": "接收方"},
+        ]
+        if organization
+        else [
+            {"role": "applicant", "label": "申请人"},
+            {"role": "organization", "label": "接收方"},
+        ]
+    )
+    return {
+        "id": "custom",
+        "version": "1",
+        "kind": config.get("kind", "other"),
+        "family": "custom",
+        "title": title,
+        "description": config.get("description", "").strip()
+        or "由你定义角色、材料和背景的自定义场景。",
+        "primary_subject_kind": config.get("primary_subject_kind", "person"),
+        "roles": roles,
+        "facts": facts,
+        "materials": materials,
+        "stages": ["确认通知与要求", "整理自定义材料建议", "检查并准备交付"],
+        "slots": [
+            {"id": f"material-{i}", "label": name, "document_type": name}
+            for i, name in enumerate(materials, 1)
+        ],
+        "output": {
+            "folder": "custom",
+            "naming": "序号_材料名称_版本.原扩展名",
+            "notice": "自定义建议可继续修改；实际要求仍以接收方通知为准",
+        },
+        "support_level": "custom",
+        "notice": "自定义场景只保存为本次申请的固定快照，不会成为全局模板或官方要求。",
+    }

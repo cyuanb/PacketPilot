@@ -1,7 +1,9 @@
 import pytest
-from app.models import CaseDocumentLink, User
+from app import db as db_module
+from app.models import CaseDocumentLink, Run, User
 from app.worker import claim, process
 from argon2 import PasswordHasher
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 
@@ -47,10 +49,39 @@ def activate_rule(client, item, kind="required_field"):
 
 
 def check(client, item):
+    from app.application.cases import case_for
+    from app.application.issues import synchronize_issues
+    from app.application.reports import checklist
+    from app.application.runs import event, snapshot
+    from app.review.aggregation import review_result
+    from app.review.checks import run_checks
+
     item = current(client, item)
-    response = client.post(f"/api/v1/cases/{item['id']}/checks/basic", json={"revision": item["revision"]})
-    assert response.status_code == 200, response.text
-    return response.json()
+    with db_module.SessionLocal.begin() as db:
+        user = db.scalar(select(User).where(User.username == "tester"))
+        assert user is not None
+        owned = case_for(db, user.id, item["id"], True)
+        inputs = snapshot(db, owned)
+        run = Run(
+            case_id=owned.id,
+            kind="check",
+            status="completed",
+            revision=owned.revision,
+            payload={"mode": "test-rules"},
+            snapshot=inputs,
+            model="deterministic",
+        )
+        run.result = {
+            **review_result(inputs, run_checks(inputs)),
+            "mode": "test-rules",
+        }
+        db.add(run)
+        db.flush()
+        owned.current_check_id = run.id
+        event(db, run.id, "run.completed", {"status": "completed"})
+        if checklist(db, owned)["can_export"]:
+            synchronize_issues(db, owned)
+    return current(client, item)
 
 
 def test_two_cases_pin_versions_accept_update_separately_and_unlink_keeps_original(client, database):
@@ -183,7 +214,7 @@ def test_scenarios_are_distinct_snapshots_with_scoped_primary_roles(client, iden
     item = activate_rule(client, item)
     assert (
         client.post(
-            f"/api/v1/cases/{item['id']}/checks/basic", json={"revision": item["revision"]}
+            f"/api/v1/cases/{item['id']}/checks", json={"revision": item["revision"]}
         ).status_code
         == 422
     )
@@ -208,6 +239,54 @@ def test_scenarios_are_distinct_snapshots_with_scoped_primary_roles(client, iden
         == 200
     )
     assert check(client, item)["checklist"]["status"] == "blocked"
+
+
+def test_custom_scenario_is_a_fixed_case_snapshot(client):
+    response = client.post(
+        "/api/v1/cases",
+        json={
+            "title": "社团项目申报",
+            "kind": "other",
+            "custom_scenario": {
+                "title": "社团项目申报",
+                "description": "按社团内部流程准备项目说明和预算。",
+                "kind": "other",
+                "primary_subject_kind": "organization",
+                "materials": ["项目说明", "预算表", "项目说明"],
+                "facts": ["项目名称", "申报批次"],
+            },
+        },
+    )
+    assert response.status_code == 201, response.text
+    item = response.json()
+    scenario = item["scenario"]
+    assert scenario["id"] == "custom"
+    assert scenario["support_level"] == "custom"
+    assert scenario["primary_subject_kind"] == "organization"
+    assert scenario["materials"] == ["项目说明", "预算表"]
+    assert scenario["roles"][0] == {"role": "applicant", "label": "申请组织"}
+    assert scenario["slots"][0]["document_type"] == "项目说明"
+    update = client.get(f"/api/v1/cases/{item['id']}/scenario-update")
+    assert update.status_code == 200
+    assert update.json()["available"] is False
+    assert (
+        client.post(
+            f"/api/v1/cases/{item['id']}/scenario-update",
+            json={"revision": item["revision"]},
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            "/api/v1/cases",
+            json={
+                "title": "冲突场景",
+                "scenario_id": "education_exchange",
+                "custom_scenario": {"title": "自定义"},
+            },
+        ).status_code
+        == 422
+    )
 
 
 def test_issue_amendment_flow_only_current_checks_resolve_and_reopen(client):

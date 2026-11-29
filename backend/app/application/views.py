@@ -8,9 +8,11 @@ from .library_links import linked_documents
 from .reports import checklist
 from .runs import run_view
 from .subjects import case_subjects
+from .workflow_summary import workflow_summary
 
 
 def case_view(db, c, detail=False):
+    report = checklist(db, c)
     result = {
         "id": c.id,
         "workspace_id": c.workspace_id,
@@ -24,7 +26,8 @@ def case_view(db, c, detail=False):
         "facts": c.facts,
         "created_at": c.created_at.isoformat(),
         "updated_at": c.updated_at.isoformat(),
-        "checklist": checklist(db, c),
+        "checklist": report,
+        "workflow": workflow_summary(db, c, report),
     }
     if detail:
         result["document_links"] = linked_documents(db, c)

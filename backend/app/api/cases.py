@@ -10,7 +10,7 @@ from ..application.views import case_view
 from ..application.workspaces import personal_workspace
 from ..db import get_db
 from ..models import Audit, Case, Document, Membership, Workspace
-from ..scenarios import scenario_snapshot
+from ..scenarios import custom_scenario_snapshot, scenario_snapshot
 from ..schemas import CaseInput, FactInput
 from .dependencies import current_user
 from .requests import CaseUpdate
@@ -40,8 +40,14 @@ def list_cases(user=Depends(current_user), db: Session = Depends(get_db)):
 @router.post("/api/v1/cases", status_code=201)
 def create_case(body: CaseInput, user=Depends(current_user), db: Session = Depends(get_db)):
     workspace = personal_workspace(db, user.id)
-    scenario = scenario_snapshot(body.scenario_id)
-    values = body.model_dump(exclude={"scenario_id"})
+    if body.scenario_id and body.custom_scenario:
+        raise HTTPException(422, "预设场景和自定义场景不能同时选择")
+    scenario = (
+        custom_scenario_snapshot(body.custom_scenario.model_dump())
+        if body.custom_scenario
+        else scenario_snapshot(body.scenario_id)
+    )
+    values = body.model_dump(exclude={"scenario_id", "custom_scenario"})
     if scenario:
         values["kind"] = scenario["kind"]
     c = Case(owner_id=user.id, workspace_id=workspace.id, scenario_snapshot=scenario, **values)

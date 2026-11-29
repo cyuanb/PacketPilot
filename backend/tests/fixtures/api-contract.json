@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "PacketPilot API",
-    "version": "0.9.0"
+    "version": "0.9.1"
   },
   "paths": {
     "/api/v1/auth/login": {
@@ -61,6 +61,23 @@
       "get": {
         "summary": "Me",
         "operationId": "me_api_v1_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/session": {
+      "get": {
+        "summary": "Session",
+        "description": "Return the current identity without using a failed request for the initial page load.",
+        "operationId": "session_api_v1_auth_session_get",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -2059,53 +2076,6 @@
             "schema": {
               "type": "string",
               "title": "Document Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RevisionInput"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/cases/{case_id}/checks/basic": {
-      "post": {
-        "summary": "Basic Check",
-        "operationId": "basic_check_api_v1_cases__case_id__checks_basic_post",
-        "parameters": [
-          {
-            "name": "case_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Case Id"
             }
           }
         ],
@@ -4228,6 +4198,16 @@
             ],
             "title": "Scenario Id"
           },
+          "custom_scenario": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CustomScenarioInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "title": {
             "type": "string",
             "maxLength": 200,
@@ -4296,6 +4276,16 @@
               }
             ],
             "title": "Scenario Id"
+          },
+          "custom_scenario": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CustomScenarioInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "title": {
             "type": "string",
@@ -4433,6 +4423,59 @@
           "revision"
         ],
         "title": "CorrectionInput"
+      },
+      "CustomScenarioInput": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Description",
+            "default": ""
+          },
+          "kind": {
+            "type": "string",
+            "maxLength": 50,
+            "title": "Kind",
+            "default": "other"
+          },
+          "primary_subject_kind": {
+            "type": "string",
+            "enum": [
+              "person",
+              "organization"
+            ],
+            "title": "Primary Subject Kind",
+            "default": "person"
+          },
+          "materials": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Materials"
+          },
+          "facts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Facts"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "CustomScenarioInput"
       },
       "DeliveryInput": {
         "properties": {

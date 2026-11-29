@@ -29,10 +29,11 @@ def test_factory_mounts_frontend_without_shadowing_api(monkeypatch, tmp_path, da
             assert response.text == "<h1>PacketPilot test frontend</h1>"
             assert response.headers["cache-control"] == "no-cache"
             assert browser.get("/api/v1/me").status_code == 401
-            assert browser.get("/api/health").json() == {"status": "ok", "version": "0.9.0"}
+            assert browser.get("/api/health").json() == {"status": "ok", "version": "0.9.1"}
 
 
 def test_session_cookie_and_response_boundary(client):
+    assert client.get("/api/v1/auth/session").json() == {"username": "tester"}
     login = client.post("/api/v1/auth/login", json={"username": "tester", "password": "test-password-123"})
     assert login.status_code == 200
     cookie = login.headers["set-cookie"].lower()
@@ -40,7 +41,9 @@ def test_session_cookie_and_response_boundary(client):
     assert "max-age=604800" in cookie
     assert ("; secure" in cookie) == settings.cookie_secure
     assert client.get("/api/v1/me").json() == {"username": "tester"}
+    assert client.get("/api/v1/auth/session").json() == {"username": "tester"}
     assert client.post("/api/v1/auth/logout").json() == {"ok": True}
+    assert client.get("/api/v1/auth/session").json() == {"username": None}
     denied = client.get("/api/v1/me")
     assert denied.status_code == 401
     assert denied.json() == {"code": "http_401", "message": "请先登录"}

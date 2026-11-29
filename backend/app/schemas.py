@@ -74,8 +74,18 @@ class Finding(StrictModel):
     semantic_coverage: list[SemanticCoverage] = Field(default_factory=list, max_length=20)
 
 
+class CustomScenarioInput(StrictModel):
+    title: str = Field(min_length=1, max_length=80)
+    description: str = Field(default="", max_length=500)
+    kind: str = Field(default="other", max_length=50)
+    primary_subject_kind: Literal["person", "organization"] = "person"
+    materials: list[str] = Field(default_factory=list, max_length=20)
+    facts: list[str] = Field(default_factory=list, max_length=20)
+
+
 class CaseInput(StrictModel):
     scenario_id: str | None = Field(default=None, max_length=80)
+    custom_scenario: CustomScenarioInput | None = None
     title: str = Field(min_length=1, max_length=200)
     institution: str = Field(default="", max_length=200)
     kind: str = Field(default="exchange", max_length=50)

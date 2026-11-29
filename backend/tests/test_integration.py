@@ -17,8 +17,19 @@ def demo(client):
 
 def test_full_case_and_stale_export(client):
     c = demo(client)
+    assert c["scenario"]["id"] == "education_exchange"
+    assert [(s["role"], s["name"]) for s in c["subjects"]] == [
+        ("applicant", "林沐")
+    ]
     assert c["checklist"]["status"] == "blocked"
     assert len(c["checklist"]["findings"]) == 5
+    assert c["workflow"]["applicant_count"] == 1
+    assert c["workflow"]["subject_valid"] is True
+    assert c["workflow"]["readable_source_count"] == 1
+    assert c["workflow"]["rules_current"] is True
+    assert c["workflow"]["material_count"] == 2
+    assert c["workflow"]["problem_count"] == 3
+    assert c["workflow"]["packet_count"] == 0
     assert client.get("/api/v1/cases/" + c["id"] + "/export").status_code == 200
     r = client.post(
         "/api/v1/cases/" + c["id"] + "/facts/confirm",
@@ -30,6 +41,35 @@ def test_full_case_and_stale_export(client):
         client.post("/api/v1/cases/" + c["id"] + "/checks", json={"revision": c["revision"]}).status_code
         == 409
     )
+
+
+def test_workflow_summary_tracks_confirmation_and_planning(client):
+    c = demo(client)
+    material = next(
+        document
+        for document in c["documents"]
+        if document["purpose"] == "material"
+    )
+    confirmed = client.post(
+        f"/api/v1/documents/{material['id']}/confirmation",
+        json={
+            "revision": c["revision"],
+            "parse_revision_id": material["parse_revision_id"],
+            "confirmed": True,
+        },
+    )
+    assert confirmed.status_code == 200
+    current = client.get(f"/api/v1/cases/{c['id']}").json()
+    assert current["workflow"]["confirmed_material_count"] == 1
+    assert current["workflow"]["pending_confirmation_count"] == 1
+
+    task = client.post(
+        f"/api/v1/cases/{c['id']}/work",
+        json={"kind": "task", "title": "核对合成材料", "status": "todo"},
+    )
+    assert task.status_code == 201
+    current = client.get(f"/api/v1/cases/{c['id']}").json()
+    assert current["workflow"]["open_work_count"] == 1
 
 
 def test_request_idempotency_and_body_conflict(client, database):

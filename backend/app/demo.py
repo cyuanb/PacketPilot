@@ -6,9 +6,17 @@ from datetime import date, timedelta
 from .application.assets import capture_document
 from .application.runs import event, snapshot
 from .application.workspaces import personal_workspace
-from .models import Case, Document, RuleSet, Run
+from .models import (
+    Case,
+    CaseSubjectRole,
+    Document,
+    RuleSet,
+    Run,
+    SubjectProfile,
+)
 from .review.aggregation import review_result
 from .review.checks import run_checks
+from .scenarios import scenario_snapshot
 
 NOTICE = """青禾大学 · 秋季交流项目（产品演示用虚构通知）
 本示例只用于体验材料预检，不对应真实院校要求。
@@ -22,17 +30,37 @@ NOTICE = """青禾大学 · 秋季交流项目（产品演示用虚构通知）
 
 def create_demo(db, owner_id):
     workspace = personal_workspace(db, owner_id)
+    scenario = scenario_snapshot("education_exchange")
     c = Case(
         owner_id=owner_id,
         workspace_id=workspace.id,
         title="秋季校际交流申请",
         institution="青禾大学 · 合成示例",
+        kind="exchange",
         deadline=(date.today() + timedelta(days=21)).isoformat(),
         revision=1,
         facts={"申请类别": "本科交流"},
+        scenario_snapshot=scenario,
     )
     db.add(c)
     db.flush()
+    applicant = SubjectProfile(
+        workspace_id=workspace.id,
+        kind="person",
+        name="林沐",
+        label="合成申请人",
+        attributes={"用途": "产品演示"},
+    )
+    db.add(applicant)
+    db.flush()
+    db.add(
+        CaseSubjectRole(
+            case_id=c.id,
+            workspace_id=workspace.id,
+            subject_id=applicant.id,
+            role="applicant",
+        )
+    )
     data = [
         ("交流项目申请通知", "source", "", NOTICE),
         ("申请表", "material", "申请表", "申请表\n姓名：林沐\n申请类别：本科交流\n目标院校：青禾大学\n"),

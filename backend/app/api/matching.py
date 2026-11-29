@@ -136,7 +136,11 @@ def confirm_material(
 def scenario_update(case_id: str, user=Depends(current_user), db: Session = Depends(get_db)):
     c = case_for(db, user.id, case_id)
     current = c.scenario_snapshot or {}
-    latest = scenario_snapshot(current.get("id"))
+    latest = (
+        current
+        if current.get("support_level") == "custom"
+        else scenario_snapshot(current.get("id"))
+    )
     return {"current": current, "latest": latest, "available": current != latest}
 
 
@@ -146,7 +150,10 @@ def accept_scenario_update(
 ):
     c = case_for(db, user.id, case_id, True)
     expect_revision(c, body.revision)
-    latest = scenario_snapshot((c.scenario_snapshot or {}).get("id"))
+    current = c.scenario_snapshot or {}
+    if current.get("support_level") == "custom":
+        raise HTTPException(422, "自定义场景按申请快照保存，没有模板更新")
+    latest = scenario_snapshot(current.get("id"))
     if not latest:
         raise HTTPException(422, "通用事项没有场景模板更新")
     c.scenario_snapshot = latest
