@@ -57,9 +57,9 @@ Case parsing updates its own derived text; library snapshots remain immutable. R
 
 ## Scenario and amendment workflow
 
-Five declarative starter scenarios provide roles, background fields, material suggestions and stages. A case snapshots the chosen configuration at creation. These suggestions are not requirements: enabled rules must cite case-owned source documents. Existing cases remain generic; migration does not infer a scenario or applicant identity.
+Nine declarative starter scenarios provide roles, background fields, material suggestions and stages. New cases may instead submit a validated custom scenario containing a subject kind, description, material suggestions and context fields. The server normalizes either choice into a case-owned snapshot with roles and material slots. These suggestions are not requirements: enabled rules must cite case-owned source documents. Custom snapshots have no global template update path. Existing cases remain generic; migration does not infer a scenario or applicant identity.
 
-The explicit rules-only check completes deterministic checks without a model call and leaves semantic findings unknown. Both current complete background checks and rules-only checks synchronize issues. Issues are keyed by case and requirement, with optimistic revisions and an event history. Resolution depends on current complete findings, non-applicability or a version-bound manual attestation. Workflow actions cannot set resolved directly or alter verdicts. Rechecks can reopen issues; exceptions are bound to the current check and do not modify readiness. Incomplete/stale checks never close issues.
+The background AI check first executes deterministic rules over its immutable snapshot, then accepts only evidence-backed semantic findings for content requirements. Current complete background checks synchronize issues. Issues are keyed by case and requirement, with optimistic revisions and an event history. Resolution depends on current complete findings, non-applicability or a version-bound manual attestation. Workflow actions cannot set resolved directly or alter verdicts. Rechecks can reopen issues; exceptions are bound to the current check and do not modify readiness. Incomplete/stale checks never close issues.
 
 ## Documents and review
 

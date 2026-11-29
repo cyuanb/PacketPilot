@@ -15,10 +15,17 @@ $env:PYTHONPATH = Join-Path $projectRoot 'backend'
 New-Item -ItemType Directory -Path 'data\runtime' -Force | Out-Null
 $pidPath = Join-Path $projectRoot 'data\runtime\processes.json'
 if (Test-Path -LiteralPath $pidPath) {
-    $old = @(Get-Content -LiteralPath $pidPath -Raw | ConvertFrom-Json)
+    $old = Get-Content -LiteralPath $pidPath -Raw | ConvertFrom-Json
     foreach ($entry in $old) {
         $proc = Get-Process -Id $entry.pid -ErrorAction SilentlyContinue
-        if ($proc -and $proc.StartTime.ToUniversalTime() -eq ([datetime]$entry.started).ToUniversalTime()) {
+        $recorded = [datetime]::MinValue
+        $validStart = [datetime]::TryParse(
+            [string]$entry.started,
+            [Globalization.CultureInfo]::InvariantCulture,
+            [Globalization.DateTimeStyles]::RoundtripKind,
+            [ref]$recorded
+        )
+        if ($proc -and $validStart -and $proc.StartTime.ToUniversalTime() -eq $recorded.ToUniversalTime()) {
             throw 'A recorded PacketPilot process is running. Run scripts/stop.ps1 first.'
         }
     }

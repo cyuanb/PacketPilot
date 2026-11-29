@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.9.1
+
+- Align case-list and review progress for manual confirmations, not-applicable requirements, groups and stale results.
+- Render assistant Markdown tables and numbered steps as structured content.
+- Add actionable empty states for material processing and collaboration, and prioritize failed tasks in account diagnostics.
+- Make material confirmation visibly update the row state, confirmation time, confirmed-count summary and inline result.
+- Add one shared five-step case journey across all tabs, with current stage, next action, cross-feature counts and synchronized refresh after state changes.
+- Stabilize material rows with separate content and action columns, and propagate issue, task, collaboration and delivery updates to the shared journey.
+- Compact the case header, journey and navigation so working content enters the first viewport, and raise secondary text/status contrast across the application.
+- Raise supporting typography to a readable size floor and add direct manual correction actions for matched materials, manual requirements and issue progress across linked tabs.
+- Standardize requirement cards into type, conclusion, material review, evidence, manual actions and source references, with consistent panel spacing across every case tab.
+- Remove the separate basic precheck entry and route. AI precheck is the single complete workflow while its internal deterministic rules continue checking materials, fields, formats and dates.
+- Redesign new-case creation as a two-column scenario workspace with visible scenario guidance, derived application types, required-title gating and a persistent action bar on narrow screens.
+- Add case-scoped custom scenarios with configurable subject type, description, material suggestions and background fields; the resulting snapshot stays fixed to that case.
+- Create example cases with their education scenario and synthetic applicant subject already linked.
+- Remove the expected `401` console error from the initial session probe.
+- Fix Windows native stop/restart handling for recorded process arrays and Uvicorn child processes.
+
+
 ## 0.9.0
 
 - Add persistent work plans, questions, drafts, deadline reminders and calendar export.
@@ -22,7 +41,7 @@
 
 - 为事项选择资料中心的固定版本，提示新版本并由用户显式切换；不同事项独立更新，解除引用保留原件。
 - 增加教育交流、求职、入职、企业入驻和供应商资料的起步配置，区分个人/组织主体、背景字段和材料建议；实际要求仍需引用接收方通知。
-- 增加基于原文引用的简单要求表单和不调用模型的基础预检，语义项保持待确认。
+- 增加基于原文引用的简单要求表单和确定性规则检查，语义项保持待确认。
 - 增加问题与补件进展、处理记录、复检后解决/重开及本次检查例外；手动进展和例外不会伪装成检查通过。
 - 当前仍不生成实际材料包，不提供正式行业认证或完整分主体字段判断。
 
