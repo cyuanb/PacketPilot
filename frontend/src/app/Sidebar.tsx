@@ -32,6 +32,7 @@ type Props = Pick<
   goSubjects: () => void;
   workspace?: WorkspaceInfo;
   library?: "all" | "inbox";
+  community: boolean;
   goLibrary: (inbox?: boolean) => void;
 };
 export function Sidebar({
@@ -50,6 +51,7 @@ export function Sidebar({
   goSubjects,
   workspace,
   library,
+  community,
   goLibrary,
 }: Props) {
   return (
@@ -71,7 +73,9 @@ export function Sidebar({
       <nav>
         <button
           className={
-            !selected && !archive && !showSubjects && !library ? "active" : ""
+            !selected && !archive && !showSubjects && !library && !community
+              ? "active"
+              : ""
           }
           onClick={() => {
             goHome(false);
@@ -114,10 +118,13 @@ export function Sidebar({
           收集箱
         </button>
         <button
+          className={community ? "active" : ""}
+          aria-current={community ? "page" : undefined}
           onClick={() => {
             window.location.hash = "#/community";
           }}
         >
+          <ShieldCheck size={19} />
           协作、账号与数据
         </button>
       </nav>

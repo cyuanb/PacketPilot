@@ -1,5 +1,17 @@
 import type { Case } from "../../api/types";
 
+export function extractionReadiness(item: Case) {
+  const sources = (item.documents || []).filter(
+    (document) =>
+      document.purpose === "source" && document.parse_status === "ready",
+  );
+  return {
+    canExtract: sources.length > 0,
+    reason: sources.length ? "" : "请先导入并读取一份申请通知",
+    sourceCount: sources.length,
+  };
+}
+
 export function checkReadiness(item: Case) {
   const sources = (item.documents || []).filter(
     (d) => d.purpose === "source" && d.parse_status === "ready",

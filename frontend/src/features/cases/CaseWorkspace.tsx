@@ -2,6 +2,8 @@ import { checkReadiness } from "./checkReadiness";
 import { useEffect, useState } from "react";
 import { Dialog } from "../../components/Dialog";
 import { CaseNavigation } from "./CaseNavigation";
+import { CaseJourney } from "./CaseJourney";
+import { deriveCaseJourney } from "./journeyState";
 import { CaseWork, ProcessingPanel } from "../community/CaseWork";
 import { CollaborationPanel } from "../community/CollaborationPanel";
 import { CaseGuide } from "../workflow/CaseGuide";
@@ -117,9 +119,14 @@ export function CaseWorkspace({
   useEffect(() => setInformationOpen(false), [item.id]);
   const applicant = item.subjects?.filter((s) => s.role === "applicant") || [];
   const readiness = checkReadiness(item);
+  const journey = deriveCaseJourney(item);
   const processing =
     !!running ||
     !!item.runs?.some((r) => ["queued", "running"].includes(r.status));
+  const selectTab = (next: Parameters<typeof setTab>[0]) => {
+    setTab(next);
+    void refresh();
+  };
   const renderAssistant = (compact: boolean) => (
     <ChatPanel
       compact={compact}
@@ -159,7 +166,9 @@ export function CaseWorkspace({
               <CalendarDays size={15} />
               {item.deadline ? date(item.deadline) + " 截止" : "截止日期待确认"}
             </span>
-            <Badge status={item.checklist.status} />
+            <Badge status={journey.complete ? "pass" : item.checklist.status}>
+              {journey.complete ? "交付已完成" : undefined}
+            </Badge>
           </div>
         </div>
         <div className="heading-actions">
@@ -220,26 +229,9 @@ export function CaseWorkspace({
             {item.archived ? "恢复" : "归档"}
           </button>
           <button
-            className="secondary"
-            disabled={busy || processing || !readiness.canCheck}
-            title={readiness.reason || "执行明确规则，语义项保留待核对"}
-            onClick={() =>
-              act(async () => {
-                await post(`/cases/${item.id}/checks/basic`, {
-                  revision: item.revision,
-                });
-                await refresh();
-                setTab("overview");
-              })
-            }
-          >
-            <ShieldCheck size={16} />
-            基础预检
-          </button>
-          <button
             className="primary"
             disabled={busy || processing || !readiness.canCheck}
-            title={readiness.reason || "结合材料执行 AI 预检"}
+            title={readiness.reason || "结合材料执行完整预检"}
             onClick={() => act(() => run("checks"))}
           >
             {running ? (
@@ -298,10 +290,13 @@ export function CaseWorkspace({
             <CaseSubjectsPanel item={item} onChanged={refresh} />
             <CaseGuide
               item={item}
+              busy={busy}
+              running={!!running}
+              run={run}
               refresh={refresh}
               setTab={(next) => {
                 setInformationOpen(false);
-                setTab(next);
+                selectTab(next);
               }}
               openFacts={(facts) => {
                 setInformationOpen(false);
@@ -311,9 +306,14 @@ export function CaseWorkspace({
           </div>
         </Dialog>
       )}
+      <CaseJourney
+        item={item}
+        setTab={selectTab}
+        openSubjects={() => setInformationOpen(true)}
+      />
       <CaseNavigation
         tab={tab}
-        setTab={setTab}
+        setTab={selectTab}
         materialCount={docMaterials.length}
       />
       <div className="case-body-layout">
@@ -373,9 +373,15 @@ export function CaseWorkspace({
                 </div>
               </div>
             )}
-          {tab === "work" && <CaseWork key={item.id} item={item} />}
+          {tab === "work" && (
+            <CaseWork key={item.id} item={item} refresh={refresh} />
+          )}
           {tab === "processing" && (
-            <ProcessingPanel item={item} refresh={refresh} />
+            <ProcessingPanel
+              item={item}
+              refresh={refresh}
+              onManageMaterials={() => selectTab("documents")}
+            />
           )}
           {tab === "collaboration" && (
             <CollaborationPanel item={item} refresh={refresh} />
@@ -385,7 +391,7 @@ export function CaseWorkspace({
               refresh={refresh}
               requirements={requirements}
               item={item}
-              setTab={setTab}
+              setTab={selectTab}
               findingMap={findingMap}
               confirmed={confirmed}
               act={act}
@@ -396,12 +402,15 @@ export function CaseWorkspace({
               percentage={percentage}
               doneCount={doneCount}
               openFacts={openFacts}
+              setNotice={setNotice}
             />
           )}
           {tab === "issues" && (
-            <IssuesPanel item={item} refresh={refresh} setTab={setTab} />
+            <IssuesPanel item={item} refresh={refresh} setTab={selectTab} />
           )}
-          {tab === "packets" && <PacketsPanel key={item.id} item={item} />}
+          {tab === "packets" && (
+            <PacketsPanel key={item.id} item={item} refresh={refresh} />
+          )}
           {tab === "parsing" && (
             <ParseWorkspace key={item.id} item={item} refresh={refresh} />
           )}
@@ -421,6 +430,7 @@ export function CaseWorkspace({
               openDoc={openDoc}
               setConfirm={setConfirm}
               refresh={refresh}
+              setNotice={setNotice}
             />
           )}
           {tab === "rules" && (

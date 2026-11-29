@@ -49,7 +49,10 @@ export function IssuesPanel({
         : { signal: controller.signal },
     )
       .then((value) => {
-        if (!controller.signal.aborted) setData(value);
+        if (!controller.signal.aborted) {
+          setData(value);
+          if (item.checklist.can_export) void refresh();
+        }
       })
       .catch((error) => {
         if (!controller.signal.aborted) setLoadError(error.message);
@@ -63,6 +66,21 @@ export function IssuesPanel({
     attempt,
   ]);
   const items = data?.items || [];
+  const updateIssue = async (issue: Issue, nextStatus: string) => {
+    const result = await api<IssueList>(`/issues/${issue.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        revision: item.revision,
+        issue_revision: issue.revision,
+        status: nextStatus,
+        note: "",
+      }),
+    });
+    if (isCurrent()) {
+      setData(result);
+      await refresh();
+    }
+  };
   const shown = items.filter(
     (issue) =>
       closed ||
@@ -98,7 +116,7 @@ export function IssuesPanel({
       )}
       {!item.checklist.can_export && (
         <p className="subtle-note">
-          尚无当前完整检查。请处理输入变化后运行基础预检或 AI
+          尚无当前完整检查。请处理输入变化后运行 AI
           预检，旧问题仅供参考。
         </p>
       )}
@@ -161,16 +179,45 @@ export function IssuesPanel({
           )}
           <div className="workflow-actions">
             {!["resolved", "retired"].includes(issue.status) && (
-              <button
-                className="secondary"
-                onClick={() => {
-                  setEditing(issue);
-                  setStatus("requested");
-                  setNote("");
-                }}
-              >
-                更新补件进展
-              </button>
+              <>
+                {issue.status === "open" && (
+                  <button
+                    className="secondary"
+                    disabled={busy}
+                    onClick={() => act(() => updateIssue(issue, "requested"))}
+                  >
+                    标记已索取
+                  </button>
+                )}
+                {issue.status !== "submitted" && (
+                  <button
+                    className="secondary"
+                    disabled={busy}
+                    onClick={() => act(() => updateIssue(issue, "submitted"))}
+                  >
+                    标记已补件，待复检
+                  </button>
+                )}
+                {issue.status !== "open" && (
+                  <button
+                    className="text-action"
+                    disabled={busy}
+                    onClick={() => act(() => updateIssue(issue, "open"))}
+                  >
+                    恢复待处理
+                  </button>
+                )}
+                <button
+                  className="text-action"
+                  onClick={() => {
+                    setEditing(issue);
+                    setStatus(issue.status as typeof status);
+                    setNote(issue.note || "");
+                  }}
+                >
+                  填写说明或例外
+                </button>
+              </>
             )}
             <button
               className="text-action"
@@ -246,6 +293,7 @@ export function IssuesPanel({
                   if (isCurrent()) {
                     setData(result);
                     setEditing(null);
+                    await refresh();
                   }
                 })
               }

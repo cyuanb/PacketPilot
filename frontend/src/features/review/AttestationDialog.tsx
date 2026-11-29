@@ -13,6 +13,7 @@ type Props = Pick<
   | "act"
   | "manual"
   | "refresh"
+  | "setNotice"
 >;
 export function AttestationDialog({
   modal,
@@ -25,6 +26,7 @@ export function AttestationDialog({
   act,
   manual,
   refresh,
+  setNotice,
 }: Props) {
   return (
     <>
@@ -58,8 +60,11 @@ export function AttestationDialog({
                     requirement_id: manual,
                     note: manualNote,
                   });
-                  setModal("");
                   await refresh();
+                  setNotice(
+                    "本项人工确认已记录，检查概览和流程状态已同步。",
+                  );
+                  setModal("");
                 })
               }
             >

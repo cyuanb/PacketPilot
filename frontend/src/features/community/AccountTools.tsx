@@ -85,6 +85,14 @@ type Job = {
   attempt: number;
   error: string;
 };
+const jobStates: Record<string, string> = {
+  queued: "排队中",
+  running: "进行中",
+  completed: "已完成",
+  waiting_for_input: "等待输入",
+  failed: "失败",
+  cancelled: "已取消",
+};
 export function AccountTools() {
   const [sessions, setSessions] = useState<
       { id: string; current: boolean; expires_at: string }[]
@@ -119,8 +127,91 @@ export function AccountTools() {
       setBusy(false);
     }
   };
+  const currentSession = sessions.find((session) => session.current);
+  const otherSessions = sessions.filter((session) => !session.current);
+  const failedJobs = jobs.filter((job) =>
+    ["failed", "cancelled"].includes(job.status),
+  );
+  const healthyJobs = jobs.filter(
+    (job) => !["failed", "cancelled"].includes(job.status),
+  );
+  const sessionRow = (session: {
+    id: string;
+    current: boolean;
+    expires_at: string;
+  }) => (
+    <p key={session.id}>
+      {session.current ? "当前会话" : "其他会话"} · 到期{" "}
+      {new Date(session.expires_at).toLocaleString()}
+      <button
+        disabled={busy}
+        onClick={() =>
+          act(async () => {
+            await api(`/account/sessions/${session.id}`, {
+              method: "DELETE",
+            });
+            if (session.current) location.reload();
+          })
+        }
+      >
+        撤销
+      </button>
+    </p>
+  );
+  const jobRow = (job: Job) => (
+    <div className="work-card" key={job.id}>
+      <strong>
+        {job.kind === "check"
+          ? "材料检查"
+          : job.kind === "extract"
+            ? "要求提取"
+            : "对话任务"}{" "}
+        · {jobStates[job.status] || job.status}
+      </strong>
+      <p>{job.error || "没有记录错误摘要。"}</p>
+      <small>尝试 {job.attempt} 次</small>
+      {["failed", "cancelled"].includes(job.status) && (
+        <button
+          disabled={busy}
+          onClick={() =>
+            act(async () => {
+              await post(`/runs/${job.id}/retry`);
+              setMessage("已按当前输入创建重试任务");
+            })
+          }
+        >
+          按当前输入重试
+        </button>
+      )}
+    </div>
+  );
   return (
     <div className="community-hub">
+      <div className="page-heading community-heading">
+        <div>
+          <div className="eyebrow">WORKSPACE &amp; DATA</div>
+          <h1>协作、账号与数据</h1>
+          <p>集中处理收到的授权、会话安全和本机数据恢复。</p>
+        </div>
+      </div>
+      <div className="community-summary" aria-label="账号与协作摘要">
+        <div>
+          <strong>{sessions.length}</strong>
+          <span>有效登录会话</span>
+        </div>
+        <div>
+          <strong>{reminders.length}</strong>
+          <span>进入提醒期的待办</span>
+        </div>
+        <div>
+          <strong>{failedJobs.length}</strong>
+          <span>可重试的失败任务</span>
+        </div>
+        <div>
+          <strong>{busy ? "处理中" : "本机可用"}</strong>
+          <span>便携备份与独立副本恢复</span>
+        </div>
+      </div>
       <SharedPortal />
       <section className="panel community-panel">
         <h2>站内待办提醒</h2>
@@ -137,23 +228,16 @@ export function AccountTools() {
       </section>
       <section className="panel community-panel">
         <h2>账号与会话</h2>
-        {sessions.map((s) => (
-          <p key={s.id}>
-            {s.current ? "当前会话" : "其他会话"} · 到期{" "}
-            {new Date(s.expires_at).toLocaleString()}
-            <button
-              disabled={busy}
-              onClick={() =>
-                act(async () => {
-                  await api(`/account/sessions/${s.id}`, { method: "DELETE" });
-                  if (s.current) location.reload();
-                })
-              }
-            >
-              撤销
-            </button>
-          </p>
-        ))}
+        <p className="hint">
+          当前会话用于这次登录；撤销其他会话不会删除事项或材料。
+        </p>
+        {currentSession && sessionRow(currentSession)}
+        {otherSessions.length > 0 && (
+          <details className="community-disclosure">
+            <summary>管理其他会话（{otherSessions.length}）</summary>
+            {otherSessions.map(sessionRow)}
+          </details>
+        )}
         <label>
           确认当前密码
           <input
@@ -243,27 +327,25 @@ export function AccountTools() {
           只列任务状态与错误摘要，不展示材料正文。模型任务有步骤和时间上限；失败可按当前输入重试。
         </p>
         <button onClick={() => load()}>刷新</button>
-        {jobs.map((j) => (
-          <div className="work-card" key={j.id}>
-            <span>
-              {j.kind} · {j.status} · 尝试 {j.attempt}
-            </span>
-            <p>{j.error}</p>
-            {["failed", "cancelled"].includes(j.status) && (
-              <button
-                disabled={busy}
-                onClick={() =>
-                  act(async () => {
-                    await post(`/runs/${j.id}/retry`);
-                    setMessage("已按当前输入创建重试任务");
-                  })
-                }
-              >
-                重试
-              </button>
-            )}
-          </div>
-        ))}
+        {failedJobs.length > 0 && (
+          <>
+            <h3>需要处理</h3>
+            {failedJobs.map(jobRow)}
+          </>
+        )}
+        {healthyJobs.length > 0 && (
+          <details className="community-disclosure">
+            <summary>
+              查看已完成和进行中的任务（{healthyJobs.length}）
+            </summary>
+            {healthyJobs.map(jobRow)}
+          </details>
+        )}
+        {!jobs.length && (
+          <p className="community-empty">
+            暂无后台任务记录。提取通知、预检材料或使用助手后，可在这里查看执行状态。
+          </p>
+        )}
       </section>
       {message && (
         <p role="status" className="packet-preview">

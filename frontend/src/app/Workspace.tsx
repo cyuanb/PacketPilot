@@ -106,6 +106,7 @@ export function Workspace(options: WorkspaceOptions) {
       <Sidebar
         library={options.navigation.library}
         goLibrary={options.navigation.goLibrary}
+        community={!!options.navigation.community}
         workspace={workspace.data}
         showSubjects={!!options.navigation.subjects}
         goSubjects={options.navigation.goSubjects}
@@ -127,7 +128,9 @@ export function Workspace(options: WorkspaceOptions) {
             <span>工作空间</span>
             <ChevronRight size={14} />
             <strong>
-              {options.navigation.library
+              {options.navigation.community
+                ? "协作、账号与数据"
+                : options.navigation.library
                 ? options.navigation.assetId
                   ? "资料详情"
                   : options.navigation.library === "inbox"
@@ -327,6 +330,7 @@ export function Workspace(options: WorkspaceOptions) {
         act={act}
         manual={manual}
         refresh={refresh}
+        setNotice={setNotice}
       />
       <SettingsDialog
         modal={modal}
@@ -350,6 +354,7 @@ export function Workspace(options: WorkspaceOptions) {
         busy={busy}
         act={act}
         refresh={refresh}
+        setNotice={setNotice}
       />
       <ConfirmationDialog
         confirm={confirm}

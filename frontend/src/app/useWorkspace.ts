@@ -9,6 +9,7 @@ import {
 } from "../api";
 import { useCaseQueries } from "../features/cases/useCaseQueries";
 import type { SessionState } from "../features/identity/useSession";
+import { reviewProgress } from "../features/review/reviewProgress";
 import { useRunActivity } from "../features/runs/useRunActivity";
 import type { QueryClient } from "./queryClient";
 import { useAsyncAction } from "./useAsyncAction";
@@ -217,20 +218,9 @@ export function useWorkspace({
   const confirmed = new Set(
     item?.checklist.attestations.map((a) => a.requirement_id),
   );
-  const doneCount = requirements.filter((r) => {
-    const f = findingMap.get(r.id);
-    return (
-      !item?.checklist.stale &&
-      f?.evaluation_state === "evaluated" &&
-      (f.verdict === "pass" ||
-        f.applicability === "not_applicable" ||
-        confirmed.has(r.id) ||
-        f?.satisfied_by_confirmation)
-    );
-  }).length;
-  const percentage = requirements.length
-    ? Math.round((doneCount / requirements.length) * 100)
-    : 0;
+  const progress = item
+    ? reviewProgress(item)
+    : { doneCount: 0, total: 0, percentage: 0, evaluatedCount: 0 };
   return {
     requirements,
     item,
@@ -242,8 +232,8 @@ export function useWorkspace({
     setManual,
     setManualNote,
     setModal,
-    percentage,
-    doneCount,
+    percentage: progress.percentage,
+    doneCount: progress.doneCount,
     openFacts,
     busy,
     pickUpload,

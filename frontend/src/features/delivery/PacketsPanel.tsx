@@ -46,7 +46,13 @@ const states: Record<string, string> = {
   returned: "用户记录退回",
 };
 
-export function PacketsPanel({ item }: { item: Case }) {
+export function PacketsPanel({
+  item,
+  refresh,
+}: {
+  item: Case;
+  refresh: () => Promise<void>;
+}) {
   const materials = (item.documents || []).filter(
     (d) => d.purpose === "material" && d.assignment?.state !== "rejected",
   );
@@ -179,6 +185,11 @@ export function PacketsPanel({ item }: { item: Case }) {
           ))}
         </div>
         {!materials.length && <p>先在材料库上传或引用材料。</p>}
+        {materials.length > 0 && !entries.length && (
+          <p className="hint">
+            勾选至少一份材料后，可预览目录、缺失提示与 SHA256，再决定是否冻结。
+          </p>
+        )}
         {entries.map((entry, index) => (
           <div className="packet-entry" key={entry.document_id}>
             <strong>{index + 1}</strong>
@@ -255,6 +266,7 @@ export function PacketsPanel({ item }: { item: Case }) {
                 setPreview(null);
                 setRequestKey(crypto.randomUUID());
                 await load();
+                await refresh();
               })
             }
           >
@@ -378,6 +390,7 @@ export function PacketsPanel({ item }: { item: Case }) {
                     });
                     setDelivery("");
                     await load();
+                    await refresh();
                   });
                 }}
               >

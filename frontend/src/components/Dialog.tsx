@@ -5,6 +5,7 @@ export function Dialog({
   children,
   close,
   wide = false,
+  className = "",
   error = "",
   busy = false,
 }: {
@@ -12,6 +13,7 @@ export function Dialog({
   children: ReactNode;
   close: () => void;
   wide?: boolean;
+  className?: string;
   error?: string;
   busy?: boolean;
 }) {
@@ -23,7 +25,9 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      className={"dialog " + (wide ? "wide" : "")}
+      className={
+        "dialog " + (wide ? "wide " : "") + className
+      }
       onCancel={(e) => {
         e.preventDefault();
         if (!busy) close();

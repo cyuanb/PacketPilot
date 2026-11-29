@@ -1,4 +1,4 @@
-import { checkReadiness } from "../cases/checkReadiness";
+import { checkReadiness, extractionReadiness } from "../cases/checkReadiness";
 import {
   BookOpen,
   LoaderCircle,
@@ -55,6 +55,7 @@ export function ChatPanel({
     if (container) container.scrollTop = container.scrollHeight;
   }, [item.id, item.messages?.length, compact, chatEnd]);
   const latest = item.runs?.find((r) => r.result.skill);
+  const extraction = extractionReadiness(item);
   const labels: Record<string, string> = {
     get_case_context: "读取事项与已确认背景",
     read_document: "阅读文档原文",
@@ -85,7 +86,11 @@ export function ChatPanel({
         </div>
         <div className="agent-actions">
           {onExtract && (
-            <button disabled={busy || !!running} onClick={onExtract}>
+            <button
+              disabled={busy || !!running || !extraction.canExtract}
+              title={extraction.reason || "从当前通知提取要求草稿"}
+              onClick={onExtract}
+            >
               AI 提取通知要求
             </button>
           )}
@@ -272,7 +277,8 @@ export function ChatPanel({
               </ol>
               {latest.error && (
                 <p role="status" className="warning-text">
-                  {latest.error}。明确规则仍可通过“基础预检”核对。
+                  {latest.error}。请修复模型配置后重新运行 AI
+                  预检；失败结果不会把内容项视为通过。
                 </p>
               )}
               {!latest.result.tool_steps?.length && (

@@ -1,22 +1,27 @@
 import { checkReadiness } from "../cases/checkReadiness";
 import type { Case } from "../../api/types";
-import { post } from "../../api/client";
 import type { Tab } from "../../app/routes";
 import { useAsyncAction } from "../../app/useAsyncAction";
 import { ScenarioUpdate } from "./ScenarioUpdate";
 
 export function CaseGuide({
   item,
+  busy,
+  running,
+  run,
   setTab,
   refresh,
   openFacts,
 }: {
   item: Case;
+  busy: boolean;
+  running: boolean;
+  run: (kind: "checks" | "extract") => Promise<void>;
   setTab: (tab: Tab) => void;
   refresh: () => Promise<void>;
   openFacts: (facts?: Record<string, string | number | boolean>) => void;
 }) {
-  const { act, busy, error } = useAsyncAction();
+  const { act, busy: actionBusy, error } = useAsyncAction();
   const scenario = item.scenario;
   const { hasSubject, rulesCurrent } = checkReadiness(item);
   const sources = (item.documents || []).filter(
@@ -24,9 +29,6 @@ export function CaseGuide({
       document.purpose === "source" && document.parse_status === "ready",
   );
   const requirements = item.checklist.requirements;
-  const running = item.runs?.some((run) =>
-    ["queued", "running"].includes(run.status),
-  );
   return (
     <section className="panel case-guide">
       <div className="workflow-section-heading">
@@ -89,7 +91,7 @@ export function CaseGuide({
           <span>
             {item.checklist.stale
               ? "输入已变化，需要复检"
-              : "基础检查不调用模型，语义项保留待确认"}
+              : "结合材料与内容要求运行完整预检"}
           </span>
           <button className="text-action" onClick={() => setTab("issues")}>
             查看问题
@@ -113,19 +115,20 @@ export function CaseGuide({
         <button
           className="primary"
           disabled={
-            busy || running || !rulesCurrent || (!!scenario && !hasSubject)
+            actionBusy ||
+            busy ||
+            running ||
+            !rulesCurrent ||
+            (!!scenario && !hasSubject)
           }
           onClick={() =>
             act(async () => {
-              await post(`/cases/${item.id}/checks/basic`, {
-                revision: item.revision,
-              });
-              await refresh();
+              await run("checks");
               setTab("issues");
             })
           }
         >
-          {busy ? "正在检查…" : "运行基础预检"}
+          {actionBusy || running ? "正在检查…" : "运行 AI 预检"}
         </button>
         <button
           className="secondary"

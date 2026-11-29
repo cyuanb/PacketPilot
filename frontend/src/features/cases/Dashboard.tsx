@@ -1,6 +1,7 @@
 import { APP_VERSION } from "../../app/version";
 import {
   ArrowUpRight,
+  ArrowRight,
   CalendarDays,
   Check,
   CheckCircle2,
@@ -18,6 +19,8 @@ import { date } from "../../api";
 import type { WorkspaceState } from "../../app/useWorkspace";
 import { Badge } from "../../components/Badge";
 import { Empty } from "../../components/Empty";
+import { reviewProgress } from "../review/reviewProgress";
+import { deriveCaseJourney } from "./journeyState";
 import { kinds } from "./constants";
 type Props = Pick<
   WorkspaceState,
@@ -42,6 +45,16 @@ export function Dashboard({
   setQuery,
   openCase,
 }: Props) {
+  const search = query.trim().toLocaleLowerCase();
+  const visibleCases = cases.filter(
+    (item) =>
+      item.archived === archive &&
+      (!search ||
+        (item.title + " " + item.institution)
+          .toLocaleLowerCase()
+          .includes(search)),
+  );
+  const activeCases = cases.filter((item) => !item.archived);
   return (
     <div className="dashboard">
       <div className="page-heading">
@@ -121,7 +134,7 @@ export function Dashboard({
           </span>
           <div>
             <small>进行中的申请</small>
-            <strong>{cases.filter((c) => !c.archived).length}</strong>
+            <strong>{activeCases.length}</strong>
           </div>
         </div>
         <div>
@@ -132,8 +145,8 @@ export function Dashboard({
             <small>还需要处理</small>
             <strong>
               {
-                cases.filter(
-                  (c) => !c.archived && c.checklist.status !== "ready",
+                activeCases.filter(
+                  (item) => !deriveCaseJourney(item).complete,
                 ).length
               }
             </strong>
@@ -144,12 +157,11 @@ export function Dashboard({
             <CheckCircle2 size={20} />
           </span>
           <div>
-            <small>可最终复核</small>
+            <small>已完成交付</small>
             <strong>
               {
-                cases.filter(
-                  (c) => !c.archived && c.checklist.status === "ready",
-                ).length
+                activeCases.filter((item) => deriveCaseJourney(item).complete)
+                  .length
               }
             </strong>
           </div>
@@ -173,13 +185,10 @@ export function Dashboard({
         </div>
       </div>
       <div className="case-grid">
-        {cases
-          .filter(
-            (c) =>
-              c.archived === archive &&
-              (c.title + c.institution).includes(query),
-          )
-          .map((c) => (
+        {visibleCases.map((c) => {
+          const progress = reviewProgress(c);
+          const journey = deriveCaseJourney(c);
+          return (
             <button
               className="case-card"
               key={c.id}
@@ -189,33 +198,36 @@ export function Dashboard({
                 <span className={"case-icon " + c.kind}>
                   <FileText size={23} />
                 </span>
-                <Badge status={c.checklist.status} />
+                <Badge
+                  status={journey.complete ? "pass" : c.checklist.status}
+                >
+                  {journey.complete ? "流程已完成" : undefined}
+                </Badge>
               </div>
               <h3>{c.title}</h3>
               <p>{c.institution || "尚未填写申请机构"}</p>
               <div className="case-card-progress">
-                <span>{kinds[c.kind] || "其他申请"}</span>
+                <span>
+                  {kinds[c.kind] || "其他申请"} · {journey.stage}
+                </span>
                 <span>
                   {c.checklist.stale
                     ? "—"
-                    : c.checklist.findings.filter((f) => f.verdict === "pass")
-                        .length}{" "}
-                  / {c.checklist.requirements.length} 项已检查
+                    : progress.doneCount}{" "}
+                  / {progress.total} 项已处理
                 </span>
               </div>
               <div className="progress-track">
                 <i
                   style={{
-                    width:
-                      (!c.checklist.stale && c.checklist.requirements.length
-                        ? (c.checklist.findings.filter(
-                            (f) => f.verdict === "pass",
-                          ).length /
-                            c.checklist.requirements.length) *
-                          100
-                        : 0) + "%",
+                    width: (c.checklist.stale ? 0 : progress.percentage) + "%",
                   }}
                 />
+              </div>
+              <div className="case-next-step">
+                <span>下一步</span>
+                <strong>{journey.nextAction.label}</strong>
+                <ArrowRight size={14} />
               </div>
               <div className="case-card-bottom">
                 <span>
@@ -227,12 +239,10 @@ export function Dashboard({
                 </span>
               </div>
             </button>
-          ))}
+          );
+        })}
       </div>
-      {!cases.filter(
-        (c) =>
-          c.archived === archive && (c.title + c.institution).includes(query),
-      ).length && (
+      {!visibleCases.length && (
         <Empty
           icon={<FolderOpen size={30} />}
           title={query ? "没有找到匹配的申请" : "从你的第一份申请开始"}

@@ -131,6 +131,36 @@ export type Case = {
     created_at: string;
   }[];
   runs?: Run[];
+  workflow: {
+    subject_count: number;
+    applicant_count: number;
+    subject_valid: boolean;
+    source_count: number;
+    readable_source_count: number;
+    material_count: number;
+    readable_material_count: number;
+    unreadable_material_count: number;
+    confirmed_material_count: number;
+    pending_confirmation_count: number;
+    requirement_count: number;
+    rules_current: boolean;
+    problem_count: number;
+    issue_counts: Record<string, number>;
+    open_issue_count: number;
+    work_counts: Record<string, number>;
+    open_work_count: number;
+    overdue_work_count: number;
+    packet_count: number;
+    latest_packet: {
+      id: string;
+      case_revision: number;
+      created_at: string;
+      delivery_status: string;
+      changed: boolean;
+    } | null;
+    active_grant_count: number;
+    pending_submission_count: number;
+  };
   checklist: {
     status: string;
     stale: boolean;

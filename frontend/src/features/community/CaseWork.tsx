@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { FileImage } from "lucide-react";
 import { api, post, type Case } from "../../api";
+import { Empty } from "../../components/Empty";
 
 type Work = {
   id: string;
@@ -29,7 +31,13 @@ const statuses: Record<string, string> = {
   done: "已完成/已采纳",
   dismissed: "已取消/不采纳",
 };
-export function CaseWork({ item }: { item: Case }) {
+export function CaseWork({
+  item,
+  refresh,
+}: {
+  item: Case;
+  refresh: () => Promise<void>;
+}) {
   const [rows, setRows] = useState<Work[]>([]),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
@@ -52,12 +60,29 @@ export function CaseWork({ item }: { item: Case }) {
     try {
       await work();
       await load();
+      await refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "操作失败");
     } finally {
       setBusy(false);
     }
   };
+  const changeStatus = (entry: Work, status: string) =>
+    act(async () => {
+      await api(`/work/${entry.id}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          kind: entry.kind,
+          title: entry.title,
+          note: entry.note || "",
+          due_at: entry.due_at || null,
+          timezone: entry.timezone || "Asia/Shanghai",
+          reminder_minutes: entry.reminder_minutes ?? 1440,
+          status,
+          revision: entry.revision,
+        }),
+      });
+    });
   return (
     <section className="panel community-panel">
       <h2>任务计划与期限</h2>
@@ -196,21 +221,7 @@ export function CaseWork({ item }: { item: Case }) {
             value={w.status}
             disabled={busy}
             onChange={(e) =>
-              act(async () => {
-                await api(`/work/${w.id}`, {
-                  method: "PUT",
-                  body: JSON.stringify({
-                    kind: w.kind,
-                    title: w.title,
-                    note: w.note || "",
-                    due_at: w.due_at || null,
-                    timezone: w.timezone || "Asia/Shanghai",
-                    reminder_minutes: w.reminder_minutes ?? 1440,
-                    status: e.target.value,
-                    revision: w.revision,
-                  }),
-                });
-              })
+              changeStatus(w, e.target.value)
             }
           >
             {Object.entries(statuses).map(([k, v]) => (
@@ -219,6 +230,24 @@ export function CaseWork({ item }: { item: Case }) {
               </option>
             ))}
           </select>
+          {w.status !== "done" && w.status !== "dismissed" && (
+            <button
+              className="secondary"
+              disabled={busy}
+              onClick={() => changeStatus(w, "done")}
+            >
+              标记完成
+            </button>
+          )}
+          {w.status === "done" && (
+            <button
+              className="text-action"
+              disabled={busy}
+              onClick={() => changeStatus(w, "todo")}
+            >
+              重新打开
+            </button>
+          )}
           <button
             onClick={() =>
               act(async () =>
@@ -245,9 +274,11 @@ export function CaseWork({ item }: { item: Case }) {
 export function ProcessingPanel({
   item,
   refresh,
+  onManageMaterials,
 }: {
   item: Case;
   refresh: () => Promise<void>;
+  onManageMaterials: () => void;
 }) {
   const [selected, setSelected] = useState<
       { document_id: string; pages: string; rotation: number }[]
@@ -258,6 +289,44 @@ export function ProcessingPanel({
     [quality, setQuality] = useState(85),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
+  const eligible = (item.documents || []).filter(
+    (document) =>
+      document.purpose === "material" &&
+      ["application/pdf", "image/png", "image/jpeg"].includes(document.mime),
+  );
+  const visible = eligible.filter(
+    (document) =>
+      operation === "pdf" ||
+      ["image/png", "image/jpeg"].includes(document.mime),
+  );
+  const imageInvalid =
+    operation === "image"
+      ? selected.length !== 1 ||
+        !selected.every((entry) =>
+          eligible.some(
+            (document) =>
+              document.id === entry.document_id &&
+              ["image/png", "image/jpeg"].includes(document.mime),
+          ),
+        )
+      : false;
+  if (!eligible.length) {
+    return (
+      <section className="panel community-panel">
+        <h2>材料加工</h2>
+        <Empty
+          icon={<FileImage size={28} />}
+          title="还没有可加工的材料"
+          text="材料加工支持 PDF、PNG 和 JPEG。TXT、DOCX 与 Markdown 可在材料库中直接查看或作为材料包原件使用。"
+          action={
+            <button className="secondary" onClick={onManageMaterials}>
+              前往材料库
+            </button>
+          }
+        />
+      </section>
+    );
+  }
   return (
     <section className="panel community-panel">
       <h2>材料加工</h2>
@@ -273,15 +342,38 @@ export function ProcessingPanel({
         加工方式
         <select
           value={operation}
-          onChange={(e) => setOperation(e.target.value)}
+          onChange={(e) => {
+            const next = e.target.value;
+            setOperation(next);
+            setMessage("");
+            setSelected((current) => {
+              if (next === "pdf") return current;
+              return current
+                .filter((entry) =>
+                  eligible.some(
+                    (document) =>
+                      document.id === entry.document_id &&
+                      ["image/png", "image/jpeg"].includes(document.mime),
+                  ),
+                )
+                .slice(0, 1);
+            });
+          }}
         >
           <option value="pdf">生成 PDF（合并/选页/旋转）</option>
           <option value="image">调整单张图片</option>
         </select>
       </label>
-      {item.documents
-        ?.filter((d) => d.purpose === "material" && /pdf|image\//.test(d.mime))
-        .map((d) => (
+      <div className="processing-candidates">
+        <strong>
+          可加工材料 · {visible.length} 份
+          <small>
+            {operation === "pdf"
+              ? "可多选，按勾选顺序合并"
+              : "每次选择一份图片"}
+          </small>
+        </strong>
+        {visible.map((d) => (
           <label key={d.id}>
             <input
               type="checkbox"
@@ -290,16 +382,23 @@ export function ProcessingPanel({
                 setSelected(
                   e.target.checked
                     ? [
-                        ...selected,
+                        ...(operation === "image" ? [] : selected),
                         { document_id: d.id, pages: "", rotation: 0 },
                       ]
                     : selected.filter((s) => s.document_id !== d.id),
                 )
               }
             />
-            {d.title}
+            <span>
+              {d.title}
+              <small>
+                {d.mime === "application/pdf" ? "PDF" : "图片"} ·{" "}
+                {d.parse_status === "ready" ? "可读取" : "待核对"}
+              </small>
+            </span>
           </label>
         ))}
+      </div>
       {selected.map((s, i) => (
         <div className="form-grid work-card" key={s.document_id}>
           <strong>
@@ -376,7 +475,12 @@ export function ProcessingPanel({
       )}
       <button
         className="primary"
-        disabled={busy || !selected.length}
+        disabled={busy || !selected.length || imageInvalid}
+        title={
+          operation === "image" && selected.length !== 1
+            ? "图片调整每次选择一份图片"
+            : undefined
+        }
         onClick={async () => {
           setBusy(true);
           try {
@@ -402,7 +506,12 @@ export function ProcessingPanel({
       >
         生成独立派生文件
       </button>
-      <p role="status">{message}</p>
+      {operation === "image" && selected.length !== 1 && (
+        <p className="hint">图片调整需要且只能选择一份 PNG 或 JPEG。</p>
+      )}
+      <p role="status" aria-live="polite">
+        {message}
+      </p>
     </section>
   );
 }

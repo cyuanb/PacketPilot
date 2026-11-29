@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, post, type Case, type Doc } from "../../api";
+import { Dialog } from "../../components/Dialog";
 type Grant = {
   id: string;
   role: string;
@@ -38,7 +39,9 @@ export function CollaborationPanel({
     [docs, setDocs] = useState<string[]>([]),
     [token, setToken] = useState(""),
     [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [returning, setReturning] = useState<Submission | null>(null),
+    [returnNote, setReturnNote] = useState("");
   const load = async () =>
     setData(await api<Detail>(`/cases/${item.id}/collaboration`));
   useEffect(() => {
@@ -50,6 +53,7 @@ export function CollaborationPanel({
     try {
       await fn();
       await load();
+      await refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "操作失败");
     } finally {
@@ -95,8 +99,19 @@ export function CollaborationPanel({
               {d.title} · v{d.version}
             </label>
           ))}
+      {role !== "collector" &&
+        !item.documents?.some((document) => document.purpose === "material") && (
+          <p className="community-empty">
+            当前还没有可授权的材料。先上传或从资料中心引用材料，再邀请他人查看或复核。
+          </p>
+        )}
       <button
         disabled={busy || (role !== "collector" && !docs.length)}
+        title={
+          role !== "collector" && !docs.length
+            ? "请先勾选本次明确授权的材料"
+            : undefined
+        }
         onClick={() =>
           act(async () => {
             const v = await post<{ token: string }>(
@@ -124,6 +139,12 @@ export function CollaborationPanel({
         </div>
       )}
       {error && <p role="alert">{error}</p>}
+      {!data && !error && <p className="hint">正在读取授权和收集记录…</p>}
+      {data && !data.grants.length && (
+        <p className="community-empty">
+          尚无协作授权。邀请对象只会看到上方勾选的固定材料版本。
+        </p>
+      )}
       {data?.grants.map((g) => (
         <div className="work-card" key={g.id}>
           <strong>
@@ -147,6 +168,11 @@ export function CollaborationPanel({
         </div>
       ))}
       <h3>收集提交</h3>
+      {data && !data.submissions.length && (
+        <p className="community-empty">
+          暂无收集提交。创建“限定材料收集”邀请后，协助者提交的文件会出现在这里。
+        </p>
+      )}
       {data?.submissions.map((s) => (
         <div className="work-card" key={s.id}>
           <strong>
@@ -164,7 +190,6 @@ export function CollaborationPanel({
                       note: "所有者接收，待核对",
                       category: "",
                     });
-                    await refresh();
                   })
                 }
               >
@@ -173,14 +198,8 @@ export function CollaborationPanel({
               <button
                 disabled={busy}
                 onClick={() => {
-                  const note = window.prompt("退回原因");
-                  if (note)
-                    act(async () => {
-                      await post(`/submissions/${s.id}/review`, {
-                        decision: "return",
-                        note,
-                      });
-                    });
+                  setReturning(s);
+                  setReturnNote("");
                 }}
               >
                 退回补充
@@ -190,6 +209,11 @@ export function CollaborationPanel({
         </div>
       ))}
       <h3>位置评论与复核意见</h3>
+      {data && !data.comments.length && (
+        <p className="community-empty">
+          暂无评论或复核意见。复核会绑定具体材料版本和原文位置，换版后旧意见会标为历史记录。
+        </p>
+      )}
       {data?.comments.map((c) => (
         <article className="work-card" key={c.id}>
           <strong>
@@ -200,6 +224,52 @@ export function CollaborationPanel({
           <p>{c.content}</p>
         </article>
       ))}
+      {returning && (
+        <Dialog
+          title="退回收集提交"
+          close={() => setReturning(null)}
+          busy={busy}
+        >
+          <p>
+            退回“{returning.filename}”会给提交者留下明确原因，不会删除已收到的文件记录。
+          </p>
+          <label>
+            退回原因
+            <textarea
+              autoFocus
+              required
+              value={returnNote}
+              onChange={(event) => setReturnNote(event.target.value)}
+              placeholder="说明需要补充或重新提交的内容"
+            />
+          </label>
+          <div className="dialog-actions">
+            <button
+              className="secondary"
+              disabled={busy}
+              onClick={() => setReturning(null)}
+            >
+              取消
+            </button>
+            <button
+              className="primary"
+              disabled={busy || !returnNote.trim()}
+              onClick={() =>
+                act(async () => {
+                  await post(`/submissions/${returning.id}/review`, {
+                    decision: "return",
+                    note: returnNote.trim(),
+                  });
+                  setReturning(null);
+                  setReturnNote("");
+                })
+              }
+            >
+              确认退回
+            </button>
+          </div>
+        </Dialog>
+      )}
     </section>
   );
 }
@@ -257,6 +327,11 @@ export function SharedPortal() {
         </select>
       </label>
       {error && <p role="alert">{error}</p>}
+      {!grants.length && !error && (
+        <p className="community-empty">
+          当前没有收到的协作授权。所有者创建邀请并在登录页接受后，可在这里处理分配给你的材料。
+        </p>
+      )}
       {detail?.documents.map((d) => (
         <details key={d.id}>
           <summary>{d.title}</summary>

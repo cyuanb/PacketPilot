@@ -8,7 +8,9 @@ export function useSession() {
   const action = useAsyncAction();
   useEffect(() => {
     const controller = new AbortController();
-    api<{ username: string }>("/me", { signal: controller.signal })
+    api<{ username: string | null }>("/auth/session", {
+      signal: controller.signal,
+    })
       .then((value) => {
         if (!controller.signal.aborted) setUser(value.username);
       })

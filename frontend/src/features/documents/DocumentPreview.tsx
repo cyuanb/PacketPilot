@@ -19,6 +19,7 @@ type Props = Pick<
   | "busy"
   | "act"
   | "refresh"
+  | "setNotice"
 >;
 export function DocumentPreview({
   preview,
@@ -33,6 +34,7 @@ export function DocumentPreview({
   busy,
   act,
   refresh,
+  setNotice,
 }: Props) {
   return (
     <>
@@ -78,6 +80,7 @@ export function DocumentPreview({
             <MaterialReviewControl
               item={item}
               document={preview}
+              notify={setNotice}
               changed={async (doc) => {
                 setPreview(doc);
                 await refresh();
